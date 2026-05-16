@@ -14,6 +14,7 @@
     "@prisma/client": "^5.22.0",
     "googleapis": "^140.0.0",
     "lucide-react": "^0.400.0",
+    "motion": "^12.38.0",
     "next": "^14.2.0",
     "next-auth": "^4.24.0",
     "react": "^18.3.0",

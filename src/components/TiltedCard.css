@@ -1,0 +1,81 @@
+.tilted-card-figure {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 800px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.tilted-card-mobile-alert {
+  display: none;
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  white-space: nowrap;
+  z-index: 10;
+  pointer-events: none;
+}
+
+@media (max-width: 768px) {
+  .tilted-card-mobile-alert {
+    display: block;
+  }
+}
+
+.tilted-card-inner {
+  position: relative;
+  transform-style: preserve-3d;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.4),
+    0 0 0 1px rgba(255, 255, 255, 0.06);
+  will-change: transform;
+}
+
+.tilted-card-img {
+  display: block;
+  object-fit: cover;
+  border-radius: 16px;
+}
+
+.tilted-card-placeholder {
+  background: linear-gradient(135deg, #1a1a2e, #2d2d4e);
+  border-radius: 16px;
+}
+
+.tilted-card-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(2px);
+  border-radius: 16px;
+}
+
+.tilted-card-caption {
+  position: absolute;
+  pointer-events: none;
+  background: rgba(10, 10, 15, 0.85);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(8px);
+  white-space: nowrap;
+  z-index: 20;
+  transform-origin: center;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}

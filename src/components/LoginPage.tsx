@@ -2,6 +2,7 @@
 
 import { Aurora } from "./Aurora";
 import { ShinyText } from "./ShinyText";
+import TiltedCard from "./TiltedCard";
 
 export function LoginPage({
   onSignIn,
@@ -10,15 +11,17 @@ export function LoginPage({
   onSignIn: () => void;
   onDemoSignIn: () => void;
 }) {
+  const features = [
+    { icon: "🔍", title: "Akıllı Tarama", desc: "Tüm maillerinizi kategorize eder" },
+    { icon: "🗑️", title: "Toplu Silme", desc: "Tek tuşla gereksiz mailleri temizle" },
+    { icon: "📊", title: "Detaylı Rapor", desc: "Mail alışkanlıklarınızı analiz et" },
+    { icon: "🔒", title: "Güvenli", desc: "Silinen mailler çöp kutusuna taşınır" },
+  ];
+
   return (
     <div className="login-page aurora-wrapper">
       {/* React Bits: Aurora animated background */}
-      <Aurora
-        colorStops={["#6c5ce7", "#a29bfe", "#cc5de8"]}
-        blend={0.6}
-        amplitude={1.2}
-        speed={0.6}
-      />
+      <Aurora colorStops={["#6c5ce7", "#a29bfe", "#cc5de8"]} blend={0.6} amplitude={1.2} speed={0.6} />
 
       <div className="login-container" style={{ position: "relative", zIndex: 1 }}>
         <div className="login-logo">📧</div>
@@ -53,27 +56,30 @@ export function LoginPage({
           🚀 Demo Sürümünü Dene
         </button>
 
-        <div className="login-features">
-          <div className="login-feature">
-            <div className="login-feature-icon">🔍</div>
-            <h4>Akıllı Tarama</h4>
-            <p>Tüm maillerinizi kategorize eder</p>
-          </div>
-          <div className="login-feature">
-            <div className="login-feature-icon">🗑️</div>
-            <h4>Toplu Silme</h4>
-            <p>Tek tuşla gereksiz mailleri temizleyin</p>
-          </div>
-          <div className="login-feature">
-            <div className="login-feature-icon">📊</div>
-            <h4>Detaylı Rapor</h4>
-            <p>Mail alışkanlıklarınızı analiz edin</p>
-          </div>
-          <div className="login-feature">
-            <div className="login-feature-icon">🔒</div>
-            <h4>Güvenli</h4>
-            <p>Silinen mailler çöp kutusuna taşınır</p>
-          </div>
+        {/* React Bits: TiltedCard feature grid */}
+        <div className="login-features" style={{ gap: "16px" }}>
+          {features.map((f) => (
+            <TiltedCard
+              key={f.title}
+              containerHeight="140px"
+              containerWidth="100%"
+              imageHeight="140px"
+              imageWidth="100%"
+              rotateAmplitude={10}
+              scaleOnHover={1.05}
+              showMobileWarning={false}
+              showTooltip={true}
+              captionText={f.title}
+              displayOverlayContent={true}
+              overlayContent={
+                <div style={{ textAlign: "center", padding: "16px", color: "white" }}>
+                  <div style={{ fontSize: "28px", marginBottom: "8px" }}>{f.icon}</div>
+                  <h4 style={{ fontSize: "14px", fontWeight: 700, margin: "0 0 4px" }}>{f.title}</h4>
+                  <p style={{ fontSize: "12px", margin: 0, opacity: 0.8 }}>{f.desc}</p>
+                </div>
+              }
+            />
+          ))}
         </div>
       </div>
     </div>
