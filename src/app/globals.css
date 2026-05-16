@@ -1,5 +1,30 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
 
+/* ===== REACT BITS — ShinyText ===== */
+.shiny-text {
+  background: linear-gradient(
+    120deg,
+    rgba(255,255,255,0) 0%,
+    rgba(255,255,255,0.8) 50%,
+    rgba(255,255,255,0) 100%
+  ), linear-gradient(135deg, #a29bfe, #6c5ce7, #cc5de8, #a29bfe);
+  background-size: 200% auto, 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: shiny-move var(--shiny-duration, 5s) linear infinite;
+}
+.shiny-text.disabled { animation: none; }
+@keyframes shiny-move {
+  0%   { background-position: -200% center, 0% 0%; }
+  100% { background-position:  200% center, 0% 0%; }
+}
+
+/* ===== REACT BITS — Aurora ===== */
+.aurora-wrapper { position: relative; overflow: hidden; }
+
+
 :root {
   --bg-primary: #0a0a0f;
   --bg-secondary: #12121a;

@@ -1,17 +1,33 @@
 "use client";
 
-export function LoginPage({ 
-  onSignIn, 
-  onDemoSignIn 
-}: { 
+import { Aurora } from "./Aurora";
+import { ShinyText } from "./ShinyText";
+
+export function LoginPage({
+  onSignIn,
+  onDemoSignIn,
+}: {
   onSignIn: () => void;
   onDemoSignIn: () => void;
 }) {
   return (
-    <div className="login-page">
-      <div className="login-container">
+    <div className="login-page aurora-wrapper">
+      {/* React Bits: Aurora animated background */}
+      <Aurora
+        colorStops={["#6c5ce7", "#a29bfe", "#cc5de8"]}
+        blend={0.6}
+        amplitude={1.2}
+        speed={0.6}
+      />
+
+      <div className="login-container" style={{ position: "relative", zIndex: 1 }}>
         <div className="login-logo">📧</div>
-        <h1 className="login-title">Mail Yenileyici</h1>
+
+        {/* React Bits: ShinyText animated title */}
+        <h1 className="login-title" style={{ background: "none", WebkitTextFillColor: "unset", color: "unset" }}>
+          <ShinyText text="Mail Yenileyici" speed={4} />
+        </h1>
+
         <p className="login-subtitle">
           Gmail hesabınızı analiz edin, gereksiz mailleri tespit edin
           <br />
@@ -28,7 +44,12 @@ export function LoginPage({
           Google ile Giriş Yap
         </button>
 
-        <button className="login-btn secondary" onClick={onDemoSignIn} id="demo-signin-btn" style={{ marginTop: '12px', background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border)' }}>
+        <button
+          className="login-btn secondary"
+          onClick={onDemoSignIn}
+          id="demo-signin-btn"
+          style={{ marginTop: "12px", background: "rgba(255,255,255,0.04)", color: "var(--text-primary)", border: "1px solid var(--border)" }}
+        >
           🚀 Demo Sürümünü Dene
         </button>
 
