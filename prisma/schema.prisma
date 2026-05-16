@@ -1,0 +1,95 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  accounts      Account[]
+  sessions      Session[]
+
+  // Application specific relations
+  mutedSenders  MutedSender[]
+  actionHistory ActionHistory[]
+  smartRules    SmartRule[]
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model MutedSender {
+  id        String   @id @default(cuid())
+  email     String
+  userId    String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, email])
+}
+
+model ActionHistory {
+  id           String   @id @default(cuid())
+  userId       String
+  timestamp    DateTime @default(now())
+  type         String   // "trash", "untrash", "unsubscribe"
+  emailCount   Int
+  emailIds     String   // JSON string array of IDs
+  categories   String   // JSON string of category breakdown
+  status       String   // "active", "undone"
+  storageMB    Float
+  timeSavedMin Int
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model SmartRule {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String
+  type        String   // "auto_mute", "auto_clean"
+  isActive    Boolean  @default(true)
+  senderEmail String?
+  category    String?
+  scoreThreshold Int?
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
