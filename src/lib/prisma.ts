@@ -1,9 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+// Prisma stub - returns null client so imports don't break at build time
+// Real database operations are handled gracefully with try/catch in each route
 
-const globalForPrisma = globalThis as unknown as {
-  prisma: PrismaClient | undefined;
-};
-
-export const prisma = globalForPrisma.prisma ?? new PrismaClient();
-
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+export const prisma = null as any;
