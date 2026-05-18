@@ -1,64 +1,33 @@
-import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
-import { trashEmails, untrashEmails } from "@/lib/gmail";
-import { authOptions } from "@/lib/auth";
+import { executeEmailAction } from "@/lib/email-actions";
+import { validateEmailActionRequest } from "@/lib/validation";
+import { handleApiError, ApiError } from "@/lib/api-helpers";
+import { logger } from "@/lib/logger";
 
 export async function POST(req: NextRequest) {
   try {
-    const { messageIds, action } = await req.json();
+    const body = await req.json();
+    logger.logApiCall("POST", "/api/emails/action", "email-action");
 
-    if (!messageIds || !Array.isArray(messageIds) || messageIds.length === 0) {
-      return NextResponse.json({ error: "No message IDs provided" }, { status: 400 });
+    // Validate request
+    const validation = validateEmailActionRequest(body);
+    if (!validation.valid) {
+      const errors = validation.errors.map((e) => `${e.field}: ${e.message}`).join(", ");
+      throw new ApiError(errors, 400);
     }
 
-    // Check if demo mode (IDs starting with "demo-")
-    const isDemo = messageIds[0]?.startsWith("demo-");
+    const { messageIds, action } = validation.data!;
 
-    if (isDemo) {
-      // Simulate action for demo data
-      await new Promise((resolve) => setTimeout(resolve, 500)); // Simulate delay
-      return NextResponse.json({
-        message: action === "trash"
-          ? `${messageIds.length} mail silindi`
-          : `${messageIds.length} mail geri alındı`,
-        success: messageIds.length,
-        failed: 0,
-        trashedIds: action === "trash" ? messageIds : undefined,
-      });
-    }
-
-    // Real Gmail API mode
-    const session = await getServerSession(authOptions);
-    if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const accessToken = (session as any).accessToken;
-    if (!accessToken) {
-      return NextResponse.json({ error: "No access token" }, { status: 401 });
-    }
-
-    if (action === "trash") {
-      const result = await trashEmails(accessToken, messageIds);
-      return NextResponse.json({
-        message: `${result.success} mail silindi, ${result.failed} başarısız`,
-        ...result,
-        trashedIds: messageIds,
-      });
-    } else if (action === "untrash") {
-      const result = await untrashEmails(accessToken, messageIds);
-      return NextResponse.json({
-        message: `${result.success} mail geri alındı`,
-        ...result,
-      });
-    }
-
-    return NextResponse.json({ error: "Invalid action" }, { status: 400 });
-  } catch (error: any) {
-    console.error("Email action error:", error);
-    return NextResponse.json(
-      { error: error.message || "Failed to perform action" },
-      { status: 500 }
+    // Execute action
+    const result = await executeEmailAction(
+      action as any,
+      messageIds
     );
+
+    logger.logApiSuccess("/api/emails/action", `${result.success} successful`);
+    return NextResponse.json(result);
+  } catch (error) {
+    logger.logApiError("/api/emails/action", error, "POST");
+    return handleApiError(error, 500);
   }
 }

@@ -14,6 +14,7 @@ import {
   Area,
   Legend,
 } from "recharts";
+import { CATEGORY_COLORS } from "@/lib/constants";
 
 interface ReportProps {
   stats: {
@@ -30,16 +31,6 @@ interface ReportProps {
   topSenders: { name: string; count: number; email: string }[];
   emails: any[];
 }
-
-const COLORS = {
-  promotion: "#ff922b",
-  social: "#339af0",
-  subscription: "#cc5de8",
-  notification: "#ffd43b",
-  old_unread: "#868e96",
-  duplicate_sender: "#20c997",
-  important: "#6c5ce7",
-};
 
 const CustomTooltip = ({ active, payload, label }: any) => {
   if (!active || !payload?.length) return null;
@@ -64,13 +55,13 @@ const CustomTooltip = ({ active, payload, label }: any) => {
 export function ReportsPanel({ stats, topSenders, emails }: ReportProps) {
   // Category distribution for pie chart
   const pieData = [
-    { name: "Promosyon", value: stats.promotions, color: COLORS.promotion },
-    { name: "Sosyal", value: stats.social, color: COLORS.social },
-    { name: "Abonelik", value: stats.subscriptions, color: COLORS.subscription },
-    { name: "Bildirim", value: stats.notifications, color: COLORS.notification },
-    { name: "Eski", value: stats.oldUnread, color: COLORS.old_unread },
-    { name: "Tekrar", value: stats.duplicateSender, color: COLORS.duplicate_sender },
-    { name: "Önemli", value: stats.important, color: COLORS.important },
+    { name: "Promosyon", value: stats.promotions, color: CATEGORY_COLORS.promotion },
+    { name: "Sosyal", value: stats.social, color: CATEGORY_COLORS.social },
+    { name: "Abonelik", value: stats.subscriptions, color: CATEGORY_COLORS.subscription },
+    { name: "Bildirim", value: stats.notifications, color: CATEGORY_COLORS.notification },
+    { name: "Eski", value: stats.oldUnread, color: CATEGORY_COLORS.old_unread },
+    { name: "Tekrar", value: stats.duplicateSender, color: CATEGORY_COLORS.duplicate_sender },
+    { name: "Önemli", value: stats.important, color: CATEGORY_COLORS.important },
   ].filter((d) => d.value > 0);
 
   // Top senders bar chart

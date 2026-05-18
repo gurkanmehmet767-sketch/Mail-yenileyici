@@ -1,0 +1,43 @@
+
+> mail-yenileyici@1.0.0 dev
+> next dev
+
+  ▲ Next.js 14.2.35
+  - Local:        http://localhost:3000
+  - Environments: .env.local
+
+ ✓ Starting...
+ ✓ Ready in 5.5s
+ ○ Compiling /_not-found ...
+ ✓ Compiled / in 17s (2604 modules)
+ ⚠ Fast Refresh had to perform a full reload. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ GET / 200 in 17666ms
+ GET / 200 in 4538ms
+ GET /_next/static/webpack/5dfc11fcb4400b76.webpack.hot-update.json 404 in 18278ms
+ GET / 200 in 102ms
+ ○ Compiling /api/auth/[...nextauth] ...
+ ✓ Compiled /api/auth/[...nextauth] in 1291ms (1539 modules)
+ GET /api/auth/session 200 in 3154ms
+ GET /api/auth/session 200 in 82ms
+ GET / 200 in 324ms
+ GET /api/auth/session 200 in 78ms
+ GET /api/auth/session 200 in 53ms
+ GET /api/auth/session 200 in 26ms
+ GET /api/auth/providers 200 in 47ms
+ GET /api/auth/csrf 200 in 21ms
+ POST /api/auth/callback/demo 200 in 138ms
+ GET / 200 in 87ms
+ GET /api/auth/session 200 in 47ms
+ GET /api/auth/session 200 in 44ms
+ GET /api/auth/session 200 in 60ms
+ ○ Compiling /api/user/preferences ...
+ ✓ Compiled /api/user/preferences in 824ms (1565 modules)
+ GET /api/auth/session 200 in 1176ms
+ GET /api/user/preferences 200 in 1581ms
+ GET /api/user/preferences 200 in 43ms
+ GET /api/user/preferences 200 in 44ms
+ GET /api/user/preferences 200 in 55ms
+ GET /.well-known/appspecific/com.chrome.devtools.json 404 in 154ms
+ GET /_next/static/chunks/app/LayoutGroupContext.mjs.map 404 in 30ms
+ GET /.well-known/appspecific/com.chrome.devtools.json 404 in 57ms
+ GET /_next/static/chunks/app/LayoutGroupContext.mjs.map 404 in 26ms

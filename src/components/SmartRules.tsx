@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
+import { CATEGORY_LABELS } from "@/lib/constants";
 
 interface SmartRulesProps {
   emails: any[];
@@ -22,12 +23,6 @@ export interface AutoRule {
   category?: string;
   senderEmail?: string;
 }
-
-const CATEGORY_LABELS: Record<string, string> = {
-  promotion: "Promosyon", social: "Sosyal", subscription: "Abonelik",
-  notification: "Bildirim", old_unread: "Eski", duplicate_sender: "Tekrar",
-  important: "Önemli",
-};
 
 export function SmartRules({ emails, actionHistory, mutedSenders, onApplyRule }: SmartRulesProps) {
   const [enabledRules, setEnabledRules] = useState<Set<string>>(new Set());

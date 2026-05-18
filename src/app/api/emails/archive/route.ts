@@ -1,44 +1,30 @@
-import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
-import { getGmailClient } from "@/lib/gmail";
-import { authOptions } from "@/lib/auth";
+import { executeEmailAction } from "@/lib/email-actions";
+import { validateArchiveRequest } from "@/lib/validation";
+import { handleApiError, ApiError } from "@/lib/api-helpers";
+import { logger } from "@/lib/logger";
 
 export async function POST(req: NextRequest) {
   try {
-    const { messageIds } = await req.json();
+    const body = await req.json();
+    logger.logApiCall("POST", "/api/emails/archive", "archive");
 
-    if (!messageIds?.length) {
-      return NextResponse.json({ error: "No message IDs" }, { status: 400 });
+    // Validate request
+    const validation = validateArchiveRequest(body);
+    if (!validation.valid) {
+      const errors = validation.errors.map((e) => `${e.field}: ${e.message}`).join(", ");
+      throw new ApiError(errors, 400);
     }
 
-    // Demo mode
-    if (messageIds[0]?.startsWith("demo-")) {
-      await new Promise((r) => setTimeout(r, 400));
-      return NextResponse.json({ success: messageIds.length, failed: 0 });
-    }
+    const { messageIds } = validation.data!;
 
-    const session = await getServerSession(authOptions);
-    const accessToken = (session as any)?.accessToken;
-    if (!accessToken) return NextResponse.json({ error: "No access token" }, { status: 401 });
+    // Execute archive action
+    const result = await executeEmailAction("archive", messageIds);
 
-    const gmail = getGmailClient(accessToken);
-    let success = 0, failed = 0;
-
-    for (let i = 0; i < messageIds.length; i += 10) {
-      const batch = messageIds.slice(i, i + 10);
-      const results = await Promise.all(
-        batch.map((id: string) =>
-          gmail.users.messages
-            .modify({ userId: "me", id, requestBody: { removeLabelIds: ["INBOX"] } })
-            .then(() => true).catch(() => false)
-        )
-      );
-      success += results.filter(Boolean).length;
-      failed += results.filter((r) => !r).length;
-    }
-
-    return NextResponse.json({ success, failed });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    logger.logApiSuccess("/api/emails/archive", `${result.success} archived`);
+    return NextResponse.json(result);
+  } catch (error) {
+    logger.logApiError("/api/emails/archive", error, "POST");
+    return handleApiError(error, 500);
   }
 }

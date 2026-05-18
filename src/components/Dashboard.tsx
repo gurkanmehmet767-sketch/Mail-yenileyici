@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import type { Session } from "next-auth";
 import { ReportsPanel } from "@/components/ReportsPanel";
 import { SubscriptionManager } from "@/components/SubscriptionManager";
@@ -12,6 +12,15 @@ import { SenderProfiles } from "@/components/SenderProfiles";
 import { WeeklyReport } from "@/components/WeeklyReport";
 import { SmartRules, type AutoRule } from "@/components/SmartRules";
 import { AIInsights } from "@/components/AIInsights";
+import { AutoScheduler } from "@/components/AutoScheduler";
+import { SpotlightCard } from "@/components/SpotlightCard";
+import { ShinyButton } from "@/components/ShinyButton";
+import dynamic from "next/dynamic";
+const GradientBlinds = dynamic(() => import("@/components/GradientBlinds").then(m => m.GradientBlinds), { ssr: false });
+import { GooeyNav } from "@/components/GooeyNav";
+import { Dock, type DockItemData } from "@/components/Dock";
+import { Inbox, BarChart3, Newspaper, Shield, UserCircle, CalendarDays, Brain, Bot, HeartPulse, Undo2, Clock } from "lucide-react";
+import { EMAIL_CATEGORIES, CATEGORY_LABELS } from "@/lib/constants";
 
 interface EmailMessage {
   id: string;
@@ -50,28 +59,6 @@ interface Toast {
   type: "success" | "error" | "info";
 }
 
-const CATEGORIES = [
-  { key: "all", label: "Tümü" },
-  { key: "promotion", label: "Promosyon" },
-  { key: "social", label: "Sosyal" },
-  { key: "subscription", label: "Abonelik" },
-  { key: "notification", label: "Bildirim" },
-  { key: "old_unread", label: "Eski" },
-  { key: "duplicate_sender", label: "Tekrar" },
-  { key: "important", label: "Önemli" },
-];
-
-const CATEGORY_LABELS: Record<string, string> = {
-  promotion: "Promosyon",
-  social: "Sosyal",
-  subscription: "Abonelik",
-  notification: "Bildirim",
-  old_unread: "Eski",
-  duplicate_sender: "Tekrar",
-  important: "Önemli",
-  unknown: "Diğer",
-};
-
 export function Dashboard({
   session,
   onSignOut,
@@ -85,7 +72,28 @@ export function Dashboard({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [toast, setToast] = useState<Toast | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
-  const [mainTab, setMainTab] = useState<"inbox" | "reports" | "subscriptions" | "trust" | "health" | "history" | "profiles" | "weekly" | "ai" | "rules">("inbox");
+  const [mainTab, setMainTab] = useState<"inbox" | "reports" | "subscriptions" | "trust" | "health" | "history" | "profiles" | "weekly" | "ai" | "rules" | "schedule">("inbox");
+
+  // Feature: Dark/Light Mode
+  const [darkMode, setDarkMode] = useState(true);
+
+  // Feature: Toplu Etiketleme (handlers added after showToast below)
+  const [showLabelMenu, setShowLabelMenu] = useState(false);
+  const labelMenuRef = useRef<HTMLDivElement>(null);
+  const QUICK_LABELS = [
+    { id: "STARRED", name: "⭐ Yıldızlı" },
+    { id: "IMPORTANT", name: "🔴 Önemli" },
+    { id: "CATEGORY_PERSONAL", name: "👤 Kişisel" },
+  ];
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", darkMode ? "dark" : "light");
+  }, [darkMode]);
+
+  // Feature: Search & Filter
+  const [searchQuery, setSearchQuery] = useState("");
+
+  // Feature: Mail Preview
+  const [previewEmail, setPreviewEmail] = useState<EmailMessage | null>(null);
 
   // Token refresh on 401
   const refreshToken = useCallback(async () => {
@@ -147,6 +155,33 @@ export function Dashboard({
     setTimeout(() => setToast(null), 4000);
   }, []);
 
+  // Feature: Toplu Etiketleme handlers (after showToast)
+  const handleBulkLabel = useCallback(async (labelId: string) => {
+    if (selectedIds.size === 0) return;
+    setShowLabelMenu(false);
+    const ids = Array.from(selectedIds);
+    try {
+      await fetch("/api/emails/label", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messageIds: ids, labelId, action: "add" }),
+      });
+      showToast(`${ids.length} maile etiket eklendi`, "success");
+    } catch {
+      showToast("Etiketleme başarısız", "error");
+    }
+  }, [selectedIds, showToast]);
+
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (labelMenuRef.current && !labelMenuRef.current.contains(e.target as Node)) {
+        setShowLabelMenu(false);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
   // Mute handlers
   const handleMute = useCallback(async (email: string, duration: string) => {
     setMutedSenders((prev) => new Set([...prev, email]));
@@ -203,6 +238,12 @@ export function Dashboard({
       setScanning(false);
     }
   }, [showToast, scanResult, scanning]);
+
+  // Auto-scan on mount
+  useEffect(() => {
+    handleScan();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleMarkRead = useCallback(async () => {
     if (selectedIds.size === 0) return;
@@ -280,8 +321,16 @@ export function Dashboard({
   }, [showToast]);
 
   const filteredEmails = scanResult?.emails.filter((e) => {
-    if (activeCategory === "all") return true;
-    return e.category === activeCategory;
+    if (activeCategory !== "all" && e.category !== activeCategory) return false;
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      return (
+        e.from.toLowerCase().includes(q) ||
+        e.fromEmail.toLowerCase().includes(q) ||
+        (e.subject || "").toLowerCase().includes(q)
+      );
+    }
+    return true;
   }) || [];
 
   const toggleSelect = (id: string) => {
@@ -443,11 +492,20 @@ export function Dashboard({
       {/* Header */}
       <header className="dashboard-header">
         <div className="header-left">
-          <div className="header-logo">📧</div>
           <span className="header-title">Mail Yenileyici</span>
         </div>
         <div className="header-right">
           {/* Time Saved Badge */}
+          {scanResult && (
+            <div className="header-badge inbox-score-badge" title="Gelen kutusu temizlik skoru" onClick={() => setMainTab("health")} style={{cursor:"pointer"}}>
+              <span className="header-badge-icon">
+                {Math.round((1 - scanResult.stats.cleanable / Math.max(scanResult.stats.total, 1)) * 100) >= 70 ? "✅" : Math.round((1 - scanResult.stats.cleanable / Math.max(scanResult.stats.total, 1)) * 100) >= 40 ? "⚠️" : "🔴"}
+              </span>
+              <span className="header-badge-text">
+                %{Math.round((1 - scanResult.stats.cleanable / Math.max(scanResult.stats.total, 1)) * 100)} temiz
+              </span>
+            </div>
+          )}
           {totalCleaned > 0 && (
             <div className="header-badge" id="time-saved-badge">
               <span className="header-badge-icon">⏰</span>
@@ -464,6 +522,9 @@ export function Dashboard({
             </div>
             <span className="header-name">{session.user?.name || "Kullanıcı"}</span>
           </div>
+          <button className="theme-toggle" onClick={() => setDarkMode(!darkMode)} title={darkMode ? "Açık tema" : "Koyu tema"}>
+            {darkMode ? "☀️" : "🌙"}
+          </button>
           <button className="header-signout" onClick={onSignOut} id="signout-btn">
             Çıkış
           </button>
@@ -471,106 +532,30 @@ export function Dashboard({
       </header>
 
       <main className="dashboard-content">
-        {/* Scan Button */}
-        <div className="scan-section">
-          <button
-            className={`scan-btn ${scanning ? "scanning" : ""}`}
-            onClick={() => handleScan()}
-            disabled={scanning}
-            id="scan-btn"
-          >
-            {scanning ? (
-              <>
-                <div className="spinner" style={{ width: 20, height: 20, borderWidth: 2 }} />
-                Taranıyor...
-              </>
-            ) : (
-              <>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="11" cy="11" r="8"/>
-                  <path d="m21 21-4.3-4.3"/>
-                </svg>
-                {scanResult ? "Tekrar Tara" : "Gelen Kutusunu Tara"}
-              </>
-            )}
-          </button>
-          
-          {scanResult?.nextPageToken && (
-            <button
-              className={`scan-btn secondary ${scanning ? "scanning" : ""}`}
-              onClick={() => handleScan(true)}
-              disabled={scanning}
-              style={{ marginLeft: '12px', background: 'var(--surface)', color: 'var(--text)' }}
-            >
-              {scanning ? "Yükleniyor..." : "Daha Fazla Yükle"}
-            </button>
-          )}
-        </div>
-
         {/* Stats + Tabs */}
         {scanResult && (
           <>
-            <div className="stats-grid">
-              <div className="stat-card">
-                <div className="stat-icon">📬</div>
-                <div className="stat-value">{scanResult.stats.total}</div>
-                <div className="stat-label">Toplam Mail</div>
-              </div>
-              <div className="stat-card cleanable">
-                <div className="stat-icon">🧹</div>
-                <div className="stat-value">{scanResult.stats.cleanable}</div>
-                <div className="stat-label">Temizlenebilir</div>
-              </div>
-              <div className="stat-card promotion">
-                <div className="stat-icon">📢</div>
-                <div className="stat-value">{scanResult.stats.promotions}</div>
-                <div className="stat-label">Promosyon</div>
-              </div>
-              <div className="stat-card social">
-                <div className="stat-icon">💬</div>
-                <div className="stat-value">{scanResult.stats.social}</div>
-                <div className="stat-label">Sosyal</div>
-              </div>
-              <div className="stat-card subscription">
-                <div className="stat-icon">📰</div>
-                <div className="stat-value">{scanResult.stats.subscriptions}</div>
-                <div className="stat-label">Abonelik</div>
-              </div>
-              <div className="stat-card notification">
-                <div className="stat-icon">🔔</div>
-                <div className="stat-value">{scanResult.stats.notifications}</div>
-                <div className="stat-label">Bildirim</div>
-              </div>
-              <div className="stat-card old-unread">
-                <div className="stat-icon">📭</div>
-                <div className="stat-value">{scanResult.stats.oldUnread}</div>
-                <div className="stat-label">Eski Okunmamış</div>
-              </div>
-              <div className="stat-card duplicate">
-                <div className="stat-icon">🔁</div>
-                <div className="stat-value">{scanResult.stats.duplicateSender}</div>
-                <div className="stat-label">Tekrarlanan</div>
-              </div>
-            </div>
-
-            {/* Main Navigation Tabs */}
-            <div className="main-tabs">
-              <button className={`main-tab ${mainTab === "inbox" ? "active" : ""}`} onClick={() => setMainTab("inbox")} id="main-tab-inbox">📥 Gelen Kutusu</button>
-              <button className={`main-tab ${mainTab === "reports" ? "active" : ""}`} onClick={() => setMainTab("reports")} id="main-tab-reports">📊 Raporlar</button>
-              <button className={`main-tab ${mainTab === "subscriptions" ? "active" : ""}`} onClick={() => setMainTab("subscriptions")} id="main-tab-subs">📰 Abonelikler</button>
-              <button className={`main-tab ${mainTab === "trust" ? "active" : ""}`} onClick={() => setMainTab("trust")} id="main-tab-trust">🛡️ Güven</button>
-              <button className={`main-tab ${mainTab === "profiles" ? "active" : ""}`} onClick={() => setMainTab("profiles")} id="main-tab-profiles">
-                👤 Profiller
-                {mutedSenders.size > 0 && <span className="tab-badge mute">{mutedSenders.size}</span>}
-              </button>
-              <button className={`main-tab ${mainTab === "weekly" ? "active" : ""}`} onClick={() => setMainTab("weekly")} id="main-tab-weekly">📋 Haftalık</button>
-              <button className={`main-tab ${mainTab === "ai" ? "active" : ""}`} onClick={() => setMainTab("ai")} id="main-tab-ai">🧠 AI</button>
-              <button className={`main-tab ${mainTab === "rules" ? "active" : ""}`} onClick={() => setMainTab("rules")} id="main-tab-rules">🤖 Kurallar</button>
-              <button className={`main-tab ${mainTab === "health" ? "active" : ""}`} onClick={() => setMainTab("health")} id="main-tab-health">🏥 Sağlık</button>
-              <button className={`main-tab ${mainTab === "history" ? "active" : ""}`} onClick={() => setMainTab("history")} id="main-tab-history">
-                ↩️ Geçmiş
-                {actionHistory.length > 0 && <span className="tab-badge">{actionHistory.length}</span>}
-              </button>
+            {/* Main Navigation Dock */}
+            <div className="dock-wrapper">
+              <Dock
+                items={[
+                  { icon: <Inbox size={22} />, label: "Gelen Kutusu", onClick: () => setMainTab("inbox"), className: mainTab === "inbox" ? "dock-active" : "" },
+                  { icon: <BarChart3 size={22} />, label: "Raporlar", onClick: () => setMainTab("reports"), className: mainTab === "reports" ? "dock-active" : "" },
+                  { icon: <Newspaper size={22} />, label: "Abonelikler", onClick: () => setMainTab("subscriptions"), className: mainTab === "subscriptions" ? "dock-active" : "" },
+                  { icon: <Shield size={22} />, label: "Güven", onClick: () => setMainTab("trust"), className: mainTab === "trust" ? "dock-active" : "" },
+                  { icon: <UserCircle size={22} />, label: "Profiller", onClick: () => setMainTab("profiles"), className: mainTab === "profiles" ? "dock-active" : "" },
+                  { icon: <CalendarDays size={22} />, label: "Haftalık", onClick: () => setMainTab("weekly"), className: mainTab === "weekly" ? "dock-active" : "" },
+                  { icon: <Brain size={22} />, label: "AI", onClick: () => setMainTab("ai"), className: mainTab === "ai" ? "dock-active" : "" },
+                  { icon: <Bot size={22} />, label: "Kurallar", onClick: () => setMainTab("rules"), className: mainTab === "rules" ? "dock-active" : "" },
+                  { icon: <HeartPulse size={22} />, label: "Sağlık", onClick: () => setMainTab("health"), className: mainTab === "health" ? "dock-active" : "" },
+                  { icon: <Undo2 size={22} />, label: "Geçmiş", onClick: () => setMainTab("history"), className: mainTab === "history" ? "dock-active" : "" },
+                  { icon: <Clock size={22} />, label: "Zamanlama", onClick: () => setMainTab("schedule"), className: mainTab === "schedule" ? "dock-active" : "" },
+                ]}
+                panelHeight={68}
+                magnification={70}
+                distance={200}
+                spring={{ mass: 0.15, stiffness: 100, damping: 20 }}
+              />
             </div>
 
             {/* Tab Content: Inbox */}
@@ -582,21 +567,32 @@ export function Dashboard({
                   <span className="panel-count">{filteredEmails.length}</span>
                 </div>
 
-                <div className="category-tabs">
-                  {CATEGORIES.map((cat) => (
-                    <button
-                      key={cat.key}
-                      className={`cat-tab ${activeCategory === cat.key ? "active" : ""}`}
-                      onClick={() => {
-                        setActiveCategory(cat.key);
-                        setSelectedIds(new Set());
-                      }}
-                      id={`tab-${cat.key}`}
-                    >
-                      {cat.label}
-                    </button>
-                  ))}
+                {/* Search Bar */}
+                <div className="search-bar-wrapper">
+                  <span className="search-icon">🔍</span>
+                  <input
+                    className="search-bar"
+                    type="text"
+                    placeholder="Gönderici, konu ara..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                  />
+                  {searchQuery && (
+                    <button className="search-clear" onClick={() => setSearchQuery("")}>✕</button>
+                  )}
                 </div>
+
+                <GooeyNav
+                  items={EMAIL_CATEGORIES.map(cat => ({ label: cat.label, id: cat.key }))}
+                  activeId={activeCategory}
+                  onTabChange={(id) => { setActiveCategory(id); setSelectedIds(new Set()); }}
+                  animationTime={600}
+                  particleCount={15}
+                  particleDistances={[90, 10]}
+                  particleR={100}
+                  timeVariance={300}
+                  colors={[1, 2, 3, 1, 2, 3, 1, 4]}
+                />
 
                 {filteredEmails.length > 0 && (
                   <div className="bulk-actions">
@@ -610,32 +606,48 @@ export function Dashboard({
                     </label>
                     {selectedIds.size > 0 && (
                       <>
-                        <button
-                          className="bulk-btn delete"
+                        <ShinyButton
+                          variant="danger"
                           onClick={handleBulkDeleteRequest}
                           disabled={actionLoading}
                           id="bulk-delete-btn"
                         >
                           {actionLoading ? "İşleniyor..." : `🗑️ Sil (${selectedIds.size})`}
-                        </button>
-                        <button
-                          className="bulk-btn undo"
+                        </ShinyButton>
+                        <ShinyButton
+                          variant="info"
                           onClick={handleMarkRead}
                           disabled={actionLoading}
                           id="bulk-mark-read-btn"
-                          style={{ background: 'rgba(51,154,240,0.1)', color: 'var(--info)', border: '1px solid rgba(51,154,240,0.3)' }}
                         >
                           ✅ Okundu
-                        </button>
-                        <button
-                          className="bulk-btn undo"
+                        </ShinyButton>
+                        <ShinyButton
+                          variant="success"
                           onClick={handleArchive}
                           disabled={actionLoading}
                           id="bulk-archive-btn"
-                          style={{ background: 'rgba(81,207,102,0.1)', color: 'var(--success)', border: '1px solid rgba(81,207,102,0.3)' }}
                         >
                           📁 Arşivle
-                        </button>
+                        </ShinyButton>
+                        <div className="label-menu-wrapper" ref={labelMenuRef}>
+                          <ShinyButton
+                            variant="accent"
+                            onClick={() => setShowLabelMenu(!showLabelMenu)}
+                            disabled={actionLoading}
+                          >
+                            🏷️ Etiketle
+                          </ShinyButton>
+                          {showLabelMenu && (
+                            <div className="label-dropdown">
+                              {QUICK_LABELS.map(l => (
+                                <button key={l.id} className="label-option" onClick={() => handleBulkLabel(l.id)}>
+                                  {l.name}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
                       </>
                     )}
                     <span className="bulk-count">
@@ -657,8 +669,8 @@ export function Dashboard({
                     filteredEmails.map((email) => (
                       <div
                         key={email.id}
-                        className={`email-item ${selectedIds.has(email.id) ? "selected" : ""}`}
-                        onClick={() => toggleSelect(email.id)}
+                        className={`email-item ${selectedIds.has(email.id) ? "selected" : ""} ${previewEmail?.id === email.id ? "previewing" : ""}`}
+                        onClick={() => setPreviewEmail(previewEmail?.id === email.id ? null : email)}
                       >
                         <input
                           type="checkbox"
@@ -702,6 +714,42 @@ export function Dashboard({
               </div>
 
               <div className="side-panel">
+                {/* Mail Preview Panel */}
+                {previewEmail && (
+                  <div className="email-preview-card">
+                    <div className="preview-header">
+                      <span className="preview-title">📧 Mail Önizleme</span>
+                      <button className="preview-close" onClick={() => setPreviewEmail(null)}>✕</button>
+                    </div>
+                    <div className="preview-sender-row">
+                      <div className="preview-avatar">{previewEmail.from[0]?.toUpperCase() || "?"}</div>
+                      <div>
+                        <div className="preview-from">{previewEmail.from}</div>
+                        <div className="preview-email-addr">{previewEmail.fromEmail}</div>
+                      </div>
+                    </div>
+                    <div className="preview-subject">{previewEmail.subject || "(Konu yok)"}</div>
+                    <div className="preview-date">{formatDate(previewEmail.date)}</div>
+                    <div className="preview-snippet">{previewEmail.snippet}</div>
+                    <div className="preview-meta">
+                      <span className={`email-badge ${previewEmail.category}`}>
+                        {CATEGORY_LABELS[previewEmail.category] || previewEmail.category}
+                      </span>
+                      <span className="preview-score">Skor: %{previewEmail.score}</span>
+                    </div>
+                    <div className="preview-actions">
+                      <button className="preview-btn danger" onClick={() => { toggleSelect(previewEmail.id); setPreviewEmail(null); }}>
+                        🗑️ Sil
+                      </button>
+                      {previewEmail.hasUnsubscribe && (
+                        <button className="preview-btn warning" onClick={() => { handleUnsubscribe(previewEmail.fromEmail); setPreviewEmail(null); }}>
+                          🚫 Abonelikten Çık
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 <div className="side-card">
                   <div className="side-card-title">⚡ Hızlı Temizlik</div>
                   <div className="quick-action" onClick={() => handleQuickClean("promotion")} id="quick-promo">
@@ -859,13 +907,15 @@ export function Dashboard({
                 loading={actionLoading}
               />
             )}
+
+            {mainTab === "schedule" && <AutoScheduler />}
           </>
         )}
 
         {/* Initial empty state */}
         {!scanResult && !scanning && (
           <div className="empty-state" style={{ marginTop: 80 }}>
-            <div className="empty-icon">🚀</div>
+            <div className="empty-icon">📧</div>
             <div className="empty-title">Gelen kutunuzu taramaya hazır</div>
             <div className="empty-desc">
               &ldquo;Gelen Kutusunu Tara&rdquo; butonuna tıklayarak başlayın
