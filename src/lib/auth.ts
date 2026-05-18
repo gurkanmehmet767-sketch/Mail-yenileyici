@@ -1,8 +1,6 @@
 import { NextAuthOptions } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
 import CredentialsProvider from "next-auth/providers/credentials";
-import { PrismaAdapter } from "@next-auth/prisma-adapter";
-import { prisma } from "@/lib/prisma";
 
 const providers: any[] = [];
 
@@ -24,30 +22,25 @@ if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
   );
 }
 
-// Always available demo provider
+// Always available demo provider - no database required
 providers.push(
   CredentialsProvider({
     id: "demo",
     name: "Demo",
     credentials: {},
     async authorize() {
-      let user = await prisma.user.findUnique({ where: { email: "demo@mailyenileyici.local" } });
-      if (!user) {
-        user = await prisma.user.create({
-          data: {
-            email: "demo@mailyenileyici.local",
-            name: "Demo Kullanıcı",
-            image: "https://api.dicebear.com/7.x/avataaars/svg?seed=Demo",
-          },
-        });
-      }
-      return { id: user.id, name: user.name, email: user.email, image: user.image };
+      // Return a static demo user - no database needed
+      return {
+        id: "demo-user-id",
+        name: "Demo Kullanıcı",
+        email: "demo@mailyenileyici.local",
+        image: "https://api.dicebear.com/7.x/avataaars/svg?seed=Demo",
+      };
     },
   })
 );
 
 export const authOptions: NextAuthOptions = {
-  adapter: PrismaAdapter(prisma),
   providers,
   session: {
     strategy: "jwt",
